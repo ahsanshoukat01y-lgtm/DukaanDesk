@@ -28,9 +28,23 @@ jobs:
       - name: Build Windows App
         run: flutter build windows --release
 
-      - name: Upload Windows Build
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Create DukaanDesk Installer
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" ".github\workflows\windows-installer.iss"
+
+      - name: Upload Windows Installer
         uses: actions/upload-artifact@v4
         with:
-          name: DukaanDesk-Windows
+          name: DukaanDesk-Setup
+          path: build/installer/DukaanDesk_Setup.exe
+          retention-days: 14
+
+      - name: Upload Windows App Backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: DukaanDesk-Windows-Files
           path: build/windows/x64/runner/Release/
           retention-days: 14
