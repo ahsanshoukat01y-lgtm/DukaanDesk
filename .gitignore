@@ -75,3 +75,12 @@ main_dart_latest.txt
 
 # Flutter Windows generated files
 /windows/flutter/ephemeral/
+
+# Temporary Android files
+/android/.kotlin/
+/android/build/reports/
+
+# Old code backups (keep locally)
+/lib/*.backup
+/lib/*.bak
+/lib/main_before_*.dart
