@@ -1,0 +1,37 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "mobile-shop-project-ba27d",
+          "appId": "1:896464477495:android:137d60e9aa35bbbf460eb2",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "mobile-shop-project-ba27d",
+          "configurations": {
+            "android": "1:896464477495:android:137d60e9aa35bbbf460eb2",
+            "web": "1:896464477495:web:410ff9d46985400f460eb2",
+            "windows": "1:896464477495:web:410ff9d46985400f460eb2"
+          }
+        }
+      }
+    }
+  },
+  "hosting": {
+    "public": "build/web",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "896464477495",
+    "project_id": "mobile-shop-project-ba27d",
+    "storage_bucket": "mobile-shop-project-ba27d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:896464477495:android:137d60e9aa35bbbf460eb2",
+        "android_client_info": {
+          "package_name": "com.example.mobile_shop"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCVV92BbU5JnZjMekvgrjmxKZ5Jz-k_6FI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
