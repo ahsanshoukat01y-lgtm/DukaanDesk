@@ -1,8 +1,9 @@
-﻿// ignore_for_file: prefer_const_constructors, prefer_const_literals_to_create_immutables, prefer_const_declarations
+// ignore_for_file: prefer_const_constructors, prefer_const_literals_to_create_immutables, prefer_const_declarations
 import 'dart:convert';
 import 'dart:async';
 import 'package:country_picker/country_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -30,6 +31,10 @@ Future<void> main() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+    if (kIsWeb) {
+      await FirebaseAuth.instance.setPersistence(Persistence.LOCAL);
+      debugPrint('Firebase Web auth persistence set to LOCAL.');
+    }
     debugPrint('Firebase connected successfully.');
   } catch (e) {
     debugPrint('Firebase initialization error: $e');
@@ -2085,11 +2090,125 @@ class _DukaanDeskAppState extends State<DukaanDeskApp>
     ? PasswordResetPage(
         oobCode: Uri.base.queryParameters['oobCode']!,
       )
-    : LoginPage(),
+    : const AuthSessionGate(),
       ),
     );
   }
 }
+
+
+// Restores an existing Firebase session after refresh/relaunch.
+// Explicit logout clears Firebase's persisted session, so this gate then shows LoginPage.
+class AuthSessionGate extends StatefulWidget {
+  const AuthSessionGate({super.key});
+
+  @override
+  State<AuthSessionGate> createState() => _AuthSessionGateState();
+}
+
+
+class _AuthSessionGateState extends State<AuthSessionGate> {
+  bool _checking = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreSession();
+  }
+
+  Future<void> _restoreSession() async {
+    try {
+      await FirebaseAuth.instance.authStateChanges().first;
+await FirebaseAuth.instance.authStateChanges().first;
+final user = await FirebaseAuth.instance.authStateChanges().first;
+      if (user == null) {
+        if (mounted) setState(() => _checking = false);
+        return;
+      }
+
+      final profile = await FirebaseFirestore.instance
+          .collection('users').doc(user.uid).get();
+      if (!profile.exists) {
+        await FirebaseAuth.instance.signOut();
+        if (mounted) setState(() => _checking = false);
+        return;
+      }
+      final data = profile.data() ?? <String, dynamic>{};
+      final role = data['role'] as String?;
+      const allowedRoles = {
+        'Owner', 'Manager', 'Staff', 'Worker', 'Accountant', 'Cashier'
+      };
+      if (role == null || !allowedRoles.contains(role)) {
+        await FirebaseAuth.instance.signOut();
+        if (mounted) setState(() => _checking = false);
+        return;
+      }
+
+      store.role = role;
+      final shopInfo = await CloudSyncService.instance.ensureShopForOwner(
+        user: user, profile: data,
+      );
+      final shopId = shopInfo['shopId'] as String;
+      await store.activateLocalShop(shopId);
+      final cloudResult = await CloudSyncService.instance.syncInitialSnapshot(
+        shopId: shopId,
+        uid: user.uid,
+        localData: store.toDatabaseMap(),
+        allowLegacyUpload: shopInfo['createdNow'] == true ||
+            store.toDatabaseMap()['_shopId'] == shopId,
+        onCloudData: store.loadFromCloudData,
+      );
+      await store.bindLocalShopId(shopId);
+      final revision = await CloudSyncService.instance.currentRevision(shopId);
+      store.enableCloudSync(shopId, revision: revision, status: cloudResult);
+      store.refresh();
+
+      if (!mounted){
+         return;
+      }
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => Shell()),
+      );
+    } catch (e) {
+      debugPrint('Session restore error: $e');
+     if (mounted) {
+  setState(() {
+    _error = 'Session restore failed. Please login again.';
+    _checking = false;
+  });
+}
+    }
+  }
+
+
+  @override
+  Widget build(BuildContext context) {
+    if (_checking) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_error != null) {
+      return Scaffold(
+        body: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Session could not be restored.'),
+            const SizedBox(height: 12),
+            ElevatedButton(
+              onPressed: () => Navigator.of(context).pushReplacement(
+                MaterialPageRoute(builder: (_) => const LoginPage()),
+              ),
+              child: const Text('Go to Login'),
+            ),
+          ]),
+        ),
+      );
+    }
+    return const LoginPage();
+  }
+}
+
 
 // ---------- LOGIN ----------
 class LoginPage extends StatefulWidget {
@@ -7864,7 +7983,7 @@ class _SettingsPageState extends State<SettingsPage> {
     late Future<Map<String, String>> accountInfo = loadAccountInfo();
 
   Future<Map<String, String>> loadAccountInfo() async {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = await FirebaseAuth.instance.authStateChanges().first;
     if (user == null) return {};
 
     final doc = await FirebaseFirestore.instance
