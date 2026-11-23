@@ -1,4 +1,4 @@
-// ignore_for_file: prefer_const_constructors, prefer_const_literals_to_create_immutables, prefer_const_declarations
+﻿// ignore_for_file: prefer_const_constructors, prefer_const_literals_to_create_immutables, prefer_const_declarations
 import 'dart:convert';
 import 'dart:async';
 import 'package:country_picker/country_picker.dart';
@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'local_database.dart';
 import 'firebase_options.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -2119,9 +2120,19 @@ class _AuthSessionGateState extends State<AuthSessionGate> {
 
   Future<void> _restoreSession() async {
     try {
-      await FirebaseAuth.instance.authStateChanges().first;
-await FirebaseAuth.instance.authStateChanges().first;
-final user = await FirebaseAuth.instance.authStateChanges().first;
+      // A fresh app data install must go through Login before restoring Firebase.
+      // This marker is set only after a successful Login or Account creation.
+      final prefs = await SharedPreferences.getInstance();
+      const installLoginKey = 'dukaandesk_login_completed';
+      final hasCompletedLogin = prefs.getBool(installLoginKey) ?? false;
+      if (!hasCompletedLogin) {
+        if (FirebaseAuth.instance.currentUser != null) {
+          await FirebaseAuth.instance.signOut();
+        }
+        if (mounted) setState(() => _checking = false);
+        return;
+      }
+      final user = await FirebaseAuth.instance.authStateChanges().first;
       if (user == null) {
         if (mounted) setState(() => _checking = false);
         return;
@@ -2345,7 +2356,10 @@ class _LoginPageState extends State<LoginPage> {
       store.refresh();
       if (mounted) toast(context, 'Login ho gaya; cloud sync issue: $e');
     }
-    if(!mounted) return;
+    if (!mounted) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('dukaandesk_login_completed', true);
+    if (!mounted) return;
 
     Navigator.pushReplacement(
       context,
@@ -2626,6 +2640,9 @@ Future<void> create() async {
     }
     if (!mounted) return;
     store.enableCloudSync(shopRef.id, revision: cloudRevision, status: syncStatus);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('dukaandesk_login_completed', true);
+    if (!mounted) return;
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (_) => Shell()),

@@ -84,3 +84,6 @@ main_dart_latest.txt
 /lib/*.backup
 /lib/*.bak
 /lib/main_before_*.dart
+
+# Flutter Windows generated files
+/windows/flutter/ephemeral/
